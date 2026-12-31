@@ -1,207 +1,134 @@
 # loom
 
-A markdown-based, hierarchy-agnostic project management library and CLI.
+Loom plans software work as a small graph of items and drives coding agents
+through it. You describe what you want in a planning chat, approve the plan
+it proposes, and a driver program runs agents to implement, check, and
+review each piece on its own branch, then opens pull requests. Every agent
+call is recorded so the history can be audited and replayed.
 
-`projects → epics → stories → tasks`, with cross-cutting dependencies.
-Markdown files on disk are the source of truth; a SQLite index makes
-queries fast. Three intended consumers — humans (CLI), programs
-(Python library), and AI agents — none privileged.
+It is a single TypeScript codebase on [Bun](https://bun.sh): a CLI, the
+driver, and a local web UI.
 
-## Why loom
+## Concepts
 
-- **Your data is plain text.** Every item is one `.md` file with YAML
-  frontmatter under `$LOOM_DIR/projects/`. `grep`, `vim`, `git`, and
-  `find` all work. Hand-edit a file or rename a directory; `loom rebuild`
-  reconciles.
-- **The file format is a public contract.** External tools can read
-  and write loom files directly — see [`docs/MARKDOWN_SPEC.md`](docs/MARKDOWN_SPEC.md).
-- **Cross-cutting dependencies.** Any non-project item can depend on
-  any other non-project item — across stories, epics, and projects.
-- **Pickability is computed.** `loom ready` returns items whose status
-  is `ready` and whose dependencies are all `done`.
+- **Project**: a repository loom works on. Loom keeps everything about it in
+  its own data directory and never writes into the repository.
+- **Story**: one coherent change that one agent implements in one session.
+  It has acceptance criteria (shell commands the driver runs, and statements
+  a validator agent judges) and, optionally, task guidance from the planner.
+- **Epic**: an optional group of stories that ship together on an
+  integration branch.
+- **Status**: `draft` → `ready` → `running` → `done`. Work that needs you
+  (a plan to approve, a run that gave up, a pull request awaiting merge)
+  sits in `needs-you` and shows in the inbox.
+- **Roles**: planner, worker, validator, resolver, auditor. Each role has a
+  profile (backend, model, effort, prompt) that can be overridden per
+  project, per item, or per run.
+- **Run log**: every run, agent call, check, verdict, and transcript, stored
+  as files and queryable with SQL.
 
-Out of scope: agent-specific behavior, full-text search, file-watch
-auto-sync, web UI, multi-user permissions. Loom is a library plus
-CLI, not a platform.
+`docs/DESIGN.md` describes the design in full.
+
+## Requirements
+
+- [Bun](https://bun.sh) 1.3 or later
+- `git`, and the GitHub CLI `gh` (signed in) for pull requests
+- Claude Code signed in with a Claude plan (`claude`, then `/login`)
 
 ## Install
 
-Loom is a Python 3.11+ project managed with [uv](https://docs.astral.sh/uv/).
-
 ```bash
-git clone <this repo>
+git clone git@github.com:dimohammed328/loom.git
 cd loom
-uv sync
-uv run loom --help
+bun install
+bun link            # puts `loom` on your PATH
+loom init           # creates the data directory
+loom doctor         # checks the setup
 ```
 
-To use the library from another project:
+Loom's data lives in `$LOOM_DIR`, defaulting to `~/.local/share/loom`. It is
+a git repository; give it a private remote to back it up and to move
+between machines:
 
 ```bash
-uv add <path-or-git-url>/loom
+cd ~/.local/share/loom
+git remote add origin <your private repo>
 ```
 
-## $LOOM_DIR
+On another machine, clone that repository to `~/.local/share/loom`, install
+loom as above, and run `loom project add` inside each project checkout.
 
-Loom resolves its data directory in this order:
-
-1. `$LOOM_DIR` if set
-2. `$XDG_DATA_HOME/loom`
-3. `~/.local/share/loom`
-
-`loom init` creates the directory and the SQLite index. Idempotent —
-safe to re-run.
+## Quick start
 
 ```bash
-LOOM_DIR=/tmp/scratch uv run loom init
+cd ~/code/my-project
+loom project add                              # register this repo
+loom project check add test "bun test"        # a check every story must pass
+
+loom serve                                    # open http://127.0.0.1:4317
 ```
 
-## CLI quick tour
+In the web UI: start a planning chat, review and edit the proposed plan,
+approve it, and run it. The same flow from the terminal:
 
 ```bash
-# Initialize a fresh store
-loom init
-
-# Build the hierarchy
-loom project create acme --title "Acme" --repo https://github.com/acme/acme
-loom epic    create acme           --title "Add OAuth"
-loom story   create acme:apt2467   --title "Backend pieces"
-loom task    create acme:apt2467:1 --title "Wire Google provider"
-
-# Navigate
-loom show acme:apt2467:1:1
-loom list  --type task --status ready
-loom ready --type task --json
-
-# Mutate
-loom update   acme:apt2467:1:1 assignee alice
-loom update   acme:apt2467:1:1 branch   feat/oauth-google
-loom tag add  acme:apt2467:1:1 auth security
-loom complete acme:apt2467:1:1
-
-# Dependencies
-loom dep add  acme:apt2467:1:2 --on acme:apt2467:1:1
-loom dep list acme:apt2467:1:2
-
-# Subtree close
-loom close acme:apt2467 --if-children-done
-
-# Maintenance
-loom validate
-loom rebuild
-loom sync acme:apt2467:1:1
+loom groom "add rate limiting to the API"     # plan with an interactive agent
+loom inbox                                    # see the drafts it created
+loom approve <id> --all-children
+loom run                                      # run everything that is ready
+loom inbox                                    # pull requests awaiting merge
 ```
 
-`--json` is supported on every read-side command (`list`, `ready`,
-`statuses`, `validate`, `dep list`, `show`, `project list`, `rebuild`).
+## Commands
 
-### Interactive ergonomics
+| Command | Purpose |
+|---|---|
+| `loom init`, `loom doctor` | Set up and check the installation |
+| `loom project add / list / show`, `loom project check add / rm`, `loom context` | Manage projects, their checks, and standing notes for agents |
+| `loom groom [text]` | Plan work in an interactive session |
+| `loom apply <plan.json>` | Create draft items from a plan document |
+| `loom list`, `show`, `tree`, `ready`, `inbox` | Inspect items |
+| `loom approve`, `drop`, `retry`, `done`, `note`, `edit` | Act on items |
+| `loom run [id] [--set key=value] [--recipe name]` | Run one item, or everything ready |
+| `loom runs`, `loom runs show <run>`, `loom runs sql "<select>"` | Inspect the run log |
+| `loom outcomes` | Record what happened to pull requests after their runs |
+| `loom audit` | Have an auditor agent investigate the run history |
+| `loom eval <run> --set key=value` | Replay a finished run under a different configuration and compare |
+| `loom serve` | Start the web UI |
 
-When you omit a required positional (a parent qid, the qid to mutate, a
-field name, …), loom prompts:
+Read commands accept `--json`.
 
-- **Lookup-style inputs** (parent qid, item qid, target qid) launch
-  [`fzf`](https://github.com/junegunn/fzf) over the candidates, with the
-  last-touched value preselected. If `fzf` isn't on `$PATH`, a numbered
-  list picker is used instead.
-- **Free-form inputs** (title and body for `create`; title for `update`)
-  open `$EDITOR` — on a temp file with a frontmatter template for new
-  items, or on the existing item file when updating.
+## Configuration
 
-`loom project create <name>` discovers the repo URL from `cwd`'s
-`origin` remote automatically; pass `--repo URL` explicitly to bypass.
-The cwd must be inside a git repo with an `origin` remote (or pass
-`--repo`). On success, a `.loom/` workspace directory is anchored at
-the git toplevel (or cwd when `--repo` is given outside git).
+Defaults can be overridden in `$LOOM_DIR/config.toml`, in a project's
+`project.toml` under `[overrides]`, on an item, or for one run with `--set`:
 
-The workspace stores a reference to the bound loom project plus the
-last-touched epic / story / task. Subsequent `loom` invocations from
-anywhere inside the workspace (walking up to find `.loom/`) auto-fill
-defaults:
+```toml
+# $LOOM_DIR/config.toml
+[roles.worker]
+model = "claude-sonnet-5-6"
+effort = "medium"
 
-- `loom epic create` uses the workspace's bound project — no picker.
-- `loom story create` preselects the last-touched epic.
-- `loom task create` preselects the last-touched story.
-- Other commands (`update`, `show`, `dep add`, …) preselect the most
-  specific last-touched id.
+[roles.validator]
+model = "claude-opus-5-6"
 
-`.loom/` ships with its own `.gitignore` (`*`) so it stays out of your
-git index. Pass `--non-interactive` (or `-y`) to disable all prompts
-and require explicit arguments — useful for scripts.
-
-## Library quick tour
-
-```python
-from loom import Loom
-
-loom = Loom()                                       # uses $LOOM_DIR
-project = loom.create_project(
-    "acme",
-    title="Acme",
-    repo="https://github.com/acme/acme",
-    default_branch="main",
-)
-epic    = project.create_epic(title="Add OAuth")
-story   = epic.create_story(title="Backend pieces")
-task    = story.create_task(title="Wire Google")
-
-# Setters are chainable; mutations write the file *and* update the index
-# atomically. The instance you mutated reflects the change immediately;
-# other in-memory copies must call `.refresh()`.
-task.set_assignee("alice").set_branch("feat/oauth-google").add_tag("auth")
-
-# Dependencies
-task.depends_on("acme:apt2467:1:1")    # raises CycleError on cycle, NotFound on missing target
-task.is_pickable()                     # status='ready' AND every dep is done
-task.blockers()                        # list[ItemRef] not yet done
-
-# Queries
-loom.find(type="task", status="ready", tag="auth")
-loom.ready(type="task", limit=10)      # pickable items
-loom.statuses()                        # every distinct status in use
-loom.close_if_children_done("acme:apt2467")
-
-# Maintenance
-loom.sync("acme:apt2467:1:1")
-loom.rebuild()                         # drop + repopulate index
-loom.validate()                        # report drift, broken deps, etc.
+[run]
+recipe = "default"      # default | quick | best-of-n
+concurrency = 3
+maxFixRounds = 2
 ```
 
-## Status semantics
+```bash
+loom run <id> --set roles.worker.model=claude-opus-5-6 --set run.recipe=quick
+```
 
-Three canonical statuses (`ready`, `blocked`, `done`) plus arbitrary
-custom strings. **Only `done` has semantic effect** — it satisfies
-dependencies. `ready` is the default for new items and gates the
-`ready` query. Everything else is a label loom doesn't interpret. See
-`docs/MARKDOWN_SPEC.md#status-semantics` for the full contract.
+Prompt templates live in `prompts/`; a file with the same name in
+`$LOOM_DIR/prompts/` overrides the packaged one.
 
-## Exit codes (CLI)
+## Development
 
-| Code | Meaning |
-|------|---------|
-| 0 | Success |
-| 1 | Generic error (also: `validate` / `rebuild` reporting any issue) |
-| 2 | Item not found |
-| 3 | Item already exists |
-| 4 | Adding the dependency would create a cycle |
-| 5 | Invalid qualified id or reserved project name |
-
-Scripts can rely on these. New codes will be added but existing
-mappings will not change.
-
-## Concurrency
-
-Loom is single-writer-per-item. **It does not arbitrate concurrent
-writes.** Reads are always safe; writes to different items from
-different processes are safe; writes to the same item may race
-(last-writer-wins on the file, the index resyncs from disk). If you
-need stronger guarantees, layer them above loom.
-
-## Documentation
-
-- [`docs/MARKDOWN_SPEC.md`](docs/MARKDOWN_SPEC.md) — the public file format contract
-- [`CLAUDE.md`](CLAUDE.md) — repo conventions, architecture invariants, gotchas
-
-## License
-
-TBD.
+```bash
+bun test              # all tests
+bun run typecheck     # server/CLI and web
+bun run serve         # web UI with hot reload
+```

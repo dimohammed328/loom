@@ -1,0 +1,87 @@
+/* Colours, type and shape. Light is a warm paper; dark is a neutral near-black. */
+
+:root {
+  color-scheme: light;
+  --bg: #fbfbfa;
+  --surface: #ffffff;
+  --surface-2: #f7f6f3;
+  --hover: #f1f0ed;
+  --border: #eae8e3;
+  --border-strong: #d5d1c9;
+  --text: #37352f;
+  --text-2: #6d6962;
+  --accent: #37352f;
+  --accent-text: #ffffff;
+  --ring: #4c7dd9;
+  --link: #2f62b8;
+  --error: #a84242;
+  --card-shadow: 0 1px 2px rgba(15, 15, 15, 0.04);
+  --pop-shadow: 0 6px 22px rgba(15, 15, 15, 0.1), 0 1px 3px rgba(15, 15, 15, 0.06);
+  --radius: 9px;
+  --radius-sm: 6px;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+
+  --st-draft-bg: #f1f0ed;
+  --st-draft-fg: #6d6962;
+  --st-draft-dot: #a39e94;
+  --st-ready-bg: #eaf1fb;
+  --st-ready-fg: #3f6ca8;
+  --st-ready-dot: #6699e0;
+  --st-running-bg: #fbf2e0;
+  --st-running-fg: #8a5d10;
+  --st-running-dot: #e0a338;
+  --st-needs-you-bg: #fbeaea;
+  --st-needs-you-fg: #a84242;
+  --st-needs-you-dot: #e07a7a;
+  --st-in-review-bg: #f1ebfa;
+  --st-in-review-fg: #6b50a4;
+  --st-in-review-dot: #9b79d9;
+  --st-done-bg: #e8f3ec;
+  --st-done-fg: #3d734b;
+  --st-done-dot: #6fae7e;
+  --st-dropped-bg: #f1f0ed;
+  --st-dropped-fg: #6d6962;
+  --st-dropped-dot: #c4bfb5;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c0d10;
+  --surface: #161719;
+  --surface-2: #1c1d21;
+  --hover: #232428;
+  --border: #282a2f;
+  --border-strong: #3f424a;
+  --text: #e7e8ea;
+  --text-2: #9a9da6;
+  --accent: #e7e8ea;
+  --accent-text: #161719;
+  --ring: #8e9bf5;
+  --link: #9fb4ff;
+  --error: #f0938f;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --pop-shadow: 0 12px 34px rgba(0, 0, 0, 0.6), 0 1px 2px rgba(0, 0, 0, 0.5);
+
+  --st-draft-bg: #232428;
+  --st-draft-fg: #a5a8b0;
+  --st-draft-dot: #777a83;
+  --st-ready-bg: #1a2740;
+  --st-ready-fg: #9cc0f5;
+  --st-ready-dot: #6699e0;
+  --st-running-bg: #35280f;
+  --st-running-fg: #edc06a;
+  --st-running-dot: #e0a338;
+  --st-needs-you-bg: #3a1d1d;
+  --st-needs-you-fg: #f0a09c;
+  --st-needs-you-dot: #e07a7a;
+  --st-in-review-bg: #2a2140;
+  --st-in-review-fg: #c4aef0;
+  --st-in-review-dot: #9b79d9;
+  --st-done-bg: #17301f;
+  --st-done-fg: #93d1a2;
+  --st-done-dot: #6fae7e;
+  --st-dropped-bg: #232428;
+  --st-dropped-fg: #9a9da6;
+  --st-dropped-dot: #55585f;
+}
