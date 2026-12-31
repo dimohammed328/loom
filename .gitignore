@@ -1,29 +1,7 @@
-# Frontend build artifacts (Bun fullstack bundles on the fly; don't commit)
-src/loom_web/static/
-
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-build/
+node_modules/
 dist/
-
-# Tooling caches
-.venv/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-.coverage
-htmlcov/
-
-# Editor
+*.tsbuildinfo
+.DS_Store
 .vscode/
 .idea/
-*.swp
-.DS_Store
-
-# Per-developer Claude Code config
 .claude/
-
-# loom project-local workspace (binding + last-touched state; not content)
-.loom/
